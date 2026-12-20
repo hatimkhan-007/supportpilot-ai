@@ -1,4 +1,0 @@
-fastapi[standard]
-python-dotenv
-firebase-admin
-sqlalchemy
