@@ -1,0 +1,11 @@
+fastapi[standard]
+python-dotenv
+firebase-admin
+sqlalchemy
+alembic
+pydantic-settings
+pypdf
+python-docx
+chromadb
+httpx
+psycopg[binary]
