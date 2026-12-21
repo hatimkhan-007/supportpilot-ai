@@ -56,3 +56,6 @@ desktop.ini
 # Firebase Admin credentials
 backend/secrets/
 **/firebase-service-account.json
+
+# Uploaded customer documents
+backend/data/uploads/
