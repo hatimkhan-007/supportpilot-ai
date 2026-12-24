@@ -1,0 +1,66 @@
+# SupportPilot AI: PostgreSQL + API + web app.
+#
+#   cp .env.example .env        # then edit it
+#   (place your Firebase service-account JSON at backend/secrets/firebase-service-account.json)
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# Only the web app is published; the API and database are reachable only inside
+# the compose network.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: supportpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: supportpilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supportpilot -d supportpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://supportpilot:${POSTGRES_PASSWORD}@db:5432/supportpilot
+      FIREBASE_SERVICE_ACCOUNT_PATH: secrets/firebase-service-account.json
+      # The browser reaches the API through the web app's nginx (same origin).
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+      TRUST_PROXY_HEADERS: "true"
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+    volumes:
+      - appdata:/data
+      - ./backend/secrets/firebase-service-account.json:/app/secrets/firebase-service-account.json:ro
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:?Set the VITE_FIREBASE_* values in .env}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
+  appdata:
